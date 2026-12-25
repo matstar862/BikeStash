@@ -1,6 +1,6 @@
 # BikeStash
 
-![BikeStash: stash bags on motorbikes](pictures/0-cover.jpg)
+![BikeStash: stash bags on motorbikes](pictures/cover-0.13.0.jpg)
 
 **Motorbikes can finally carry stash bags.**
 
@@ -55,18 +55,22 @@ In the game: VISE's menu (Insert) > Extensions & Custom Menus > BikeStash. Witho
 - **Room for 10 bags:** on for 10, off for 2. Counts from the next start of the game
 
 ## Please know
-- **Bikes you don't own are not saved.** After loading a save the bike is gone, and so are its bags. Sell or move your bags first.
-- **Registering a bike that already has bags in it?** Get off and on once afterwards. Until then the fence and the map don't see the bags.
-- **The bag badge shows once you have ridden the bike.** After a long trip away, or when a bike is brought to you, ride it once to see it again.
-- **Your own registered bikes keep their bags.** They are remembered in a small file next to the mod, `BikeStash-bags.txt`. Your save files are never changed. If you delete that file or remove the mod, only the bags left in your own bikes are gone.
+- **Bikes you don't own are not saved.** After loading a save, the bike and its bags are gone. Your own registered bikes keep theirs.
+- **Before you update or remove the mod, or go from 10 bags to 2:** take your bags out of your own bikes, or they may be lost.
+- **No bag badge, or the fence doesn't see your bags?** Get off the bike and on again, or ride it once.
+- **Not tested yet:** storing a bike in a garage, keyboard, dying, being arrested or thrown off with bags on the bike, and mods that change trunk sizes.
+
+<details>
+<summary>Smaller things</summary>
+
 - Pedal bikes, the electric stand-up scooter and the mobility scooter are not included.
 - On the Enduro and Sanchez you may need to take one step back after stowing a bag to see the buttons again.
-- Tested in English only. The buttons use the game's own words, so they should follow your game's language.
-- **Updating the mod?** Take the bags out of your own bikes first. Bags left in them may be lost.
-- Changing from the 10-bag to the 2-bag version? Take bags 3 to 10 out of your own bikes first, or they are gone.
-- The Ragno and the Nimbe carry bags too, but you don't see them: those two have a box of their own.
+- The Ragno and the Nimbe carry bags, but you don't see them: those two have a box of their own.
 - Some Sovereigns have cases of their own. For now the bags are shown on top of them.
-- Not tested yet: storing a bike in a garage, keyboard, dying, being arrested or being thrown off with bags on the bike, and use together with mods that change trunk sizes.
+- Tested in English only. The buttons use the game's own words, so they should follow your game's language.
+- The bags in your own bikes are remembered in `BikeStash-bags.txt`, next to the mod. Deleting that file loses them.
+
+</details>
 
 ## Every version
 See [CHANGELOG.txt](CHANGELOG.txt).
