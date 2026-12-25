@@ -27,7 +27,7 @@ In the normal game, motorbikes are left out: stash bags only go in vehicles with
 ## Installation
 1. Back up your saves.
 2. Install [ViceHook](https://github.com/0x000NULL/vicehook) if you don't have it.
-3. Download `BikeStash-0.9.22.zip` from the [Releases](../../releases) page. Close the game and unzip it. Open the `2 bags` or the `10 bags` folder and copy `BikeStash.asi` from it into your mods folder, the one that holds `ViceHook.dll`. To change version later, replace that file with the other one.
+3. Download `BikeStash-0.9.23.zip` from the [Releases](../../releases) page. Close the game and unzip it. Open the `2 bags` or the `10 bags` folder and copy `BikeStash.asi` from it into your mods folder, the one that holds `ViceHook.dll`. To change version later, replace that file with the other one.
 4. Start the game.
 
 **To remove it:** take your bags out of your bikes, close the game and delete `BikeStash.asi` and `BikeStash-bags.txt`.
@@ -52,6 +52,7 @@ In the normal game, motorbikes are left out: stash bags only go in vehicles with
 - Pedal bikes, the electric stand-up scooter and the mobility scooter are not included.
 - On the Enduro and Sanchez you may need to take one step back after stowing a bag to see the buttons again.
 - Tested in English only. The buttons use the game's own words, so they should follow your game's language.
+- **Updating the mod?** Take the bags out of your own bikes first. Bags left in them may be lost.
 - Changing from the 10-bag to the 2-bag version? Take bags 3 to 10 out of your own bikes first, or they are gone.
 - Not tested yet: garages, playing as Jason, keyboard, dying, being arrested or being thrown off with bags on the bike, and use together with mods that change trunk sizes.
 
@@ -68,7 +69,8 @@ I made this mod with a lot of help from AI (Claude), including the code. The ide
 - **0x000NULL (Ethan Aldrich)** - ViceHook (MIT): the plugin loader and SDK this mod is built on
 - **DurtyFree** - gta-vi-data-dumps: the list of motorbikes
 - **DarthPotato** - gta6-mod-research: how the game recognises the vehicles you own, which made selling from your own bike possible
-- **letilav0** - VISE: pointed the way to the game function that sets button text
+- **letilav0** - VISE: pointed the way to the game function that sets button text, and how the game's table of vehicles is laid out
+- **Ionosphere** (gta6-mods.fr) - measured and reported the slowdown in 0.9.22, fixed in 0.9.23
 
 The licences of the code used are in [CREDITS-AND-LICENCES.txt](CREDITS-AND-LICENCES.txt), also in the download.
 

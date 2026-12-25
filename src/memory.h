@@ -13,7 +13,8 @@ using Notes = std::map<std::string, std::vector<BagNote>>; // the bike's item id
 constexpr uint32_t kPlaces[] = {0x4161789E, 0x334BDC73, 0x56FC23D3, 0x487186BE, 0x7A26EA28, 0x69D54985, 0x0082F6E2, 0xF2B8DB4E, 0xA4F5BFC9, 0xB566E0AB};
 constexpr uint32_t kLootSlot = 0xE2F17C38;
 constexpr uint64_t kInventoryFromPed = 0x5C09919CEC2DCB5D, kIsDead = 0x18AFB44582A4E077, kLoadingScreen = 0x6F9A64F38E2B40A7;
-constexpr int kItemsAFrame = 60, kMostItems = 20000;
+constexpr int kMostItems = 20000;
+constexpr double kWalkMsAFrame = 0.15; // never more of a frame than this, however much the player owns
 constexpr DWORD kWalkEveryMs = 1500, kDecideMs = 12000;
 constexpr size_t kMostLines = 20000;
 
@@ -24,7 +25,8 @@ struct Moment { int64_t clock; int line; };
 std::unordered_map<uint64_t, std::vector<Moment>> g_prints; // fingerprint -> since when in the game, and the number of the bags' line
 std::unordered_map<std::string, int> g_lineOf;  // the bags' line -> its number
 std::vector<std::string> g_lines;
-std::unordered_set<std::string> g_carriedIds;   // every item the player has, from the last whole walk
+std::vector<uint64_t> g_carried;                 // every item the player has, from the last whole walk, in order (idOf)
+FILE* g_noteOut = nullptr;                      // the file, open for adding
 
 int64_t quantityOf(const Item& i) { int64_t q; std::memcpy(&q, reinterpret_cast<const uint8_t*>(&i) + 0x30, sizeof q); return q; }
 
@@ -32,6 +34,24 @@ std::string textOf(const Guid& g) {
     char t[40];
     std::snprintf(t, sizeof t, "%08X%08X%08X%08X", g.w[0], g.w[1], g.w[2], g.w[3]);
     return t;
+}
+
+uint64_t mix(uint64_t h) {
+    h = (h ^ (h >> 30)) * 0xBF58476D1CE4E5B9ull;
+    h = (h ^ (h >> 27)) * 0x94D049BB133111EBull;
+    return h ^ (h >> 31);
+}
+
+uint64_t idOf(const Guid& g) {
+    uint64_t h = 0;
+    for (const uint32_t w : g.w) h = mix(h + w + 1);
+    return h;
+}
+
+bool carries(const std::string& id) { // an id as textOf writes it
+    Guid g{};
+    if (sscanf_s(id.c_str(), "%8X%8X%8X%8X", &g.w[0], &g.w[1], &g.w[2], &g.w[3]) != 4) return false;
+    return std::binary_search(g_carried.begin(), g_carried.end(), idOf(g));
 }
 
 int64_t gameClock() { // seconds in the game's own calendar; only used to compare
@@ -143,14 +163,19 @@ void readNotes(HMODULE module) {
     if (std::fclose(out) == 0 && whole) MoveFileExW(fresh.c_str(), g_noteFile.c_str(), MOVEFILE_REPLACE_EXISTING);
 }
 
+void closeNotes() {
+    if (g_noteOut) std::fclose(g_noteOut);
+    g_noteOut = nullptr;
+}
+
 void note(uint64_t print) {
     const std::string line = lineOf(g_notes);
     if (g_noteFile.empty() || (g_lines.empty() && line == "-")) return; // no file until a bag goes in an own bike
     const int64_t clock = gameClock();
     const Moment* known = momentOf(print, clock);
-    if (known && g_lines[known->line] == line) return;
-    FILE* f = nullptr;
-    f = _wfsopen(g_noteFile.c_str(), L"a", _SH_DENYWR); // others may read it meanwhile
+    if (known ? g_lines[known->line] == line : line == "-") return; // a moment that isn't in the file means no bags anyway
+    if (!g_noteOut) g_noteOut = _wfsopen(g_noteFile.c_str(), L"a", _SH_DENYWR); // others may read it meanwhile
+    FILE* f = g_noteOut;
     if (!f) {
         static bool told = false;
         if (!told) say("BikeStash-bags.txt can't be written: bags in your own bikes aren't remembered");
@@ -160,25 +185,20 @@ void note(uint64_t print) {
     const int n = numberOf(line, f);
     g_prints[print].push_back({clock, n});
     std::fprintf(f, "F %016llX %d %lld\n", static_cast<unsigned long long>(print), n, static_cast<long long>(clock));
-    std::fclose(f);
+    if (std::fflush(f) != 0) closeNotes(); // opened again next time
 }
 
 // Reads the player's whole inventory, a few items a frame, and makes the fingerprint. The order of the items doesn't matter.
 struct Walk {
     int inventory = 0, seen = 0;
-    std::vector<Guid> todo;
-    std::unordered_set<std::string> ids;
+    std::vector<Item> todo; // read already; what is in them isn't
+    uint32_t child = 0;     // the next one to read of the last in todo
+    std::vector<uint64_t> ids;
     uint64_t print = 0, last = 0;
     DWORD next = 0, since = 0;
     int64_t born = 0; // the game's clock when this game was first seen
     bool going = false, loading = true;
 } g_walk;
-
-uint64_t mix(uint64_t h) {
-    h = (h ^ (h >> 30)) * 0xBF58476D1CE4E5B9ull;
-    h = (h ^ (h >> 27)) * 0x94D049BB133111EBull;
-    return h ^ (h >> 31);
-}
 
 void forgetOwn();
 
@@ -194,7 +214,8 @@ void walked() { // a whole walk is done
     const DWORD now = GetTickCount();
     const bool same = g_walk.print == g_walk.last;
     g_walk.last = g_walk.print;
-    g_carriedIds.swap(g_walk.ids);
+    std::sort(g_walk.ids.begin(), g_walk.ids.end());
+    g_carried.swap(g_walk.ids);
     const Moment* known = momentOf(g_walk.print, g_decided ? gameClock() : g_walk.born);
     if (known) {
         Notes was;
@@ -215,9 +236,40 @@ void walked() { // a whole walk is done
     note(g_walk.print);
 }
 
+// Only for players who have, or had, bags in their own motorbikes. For everyone else there is nothing to look up and nothing to note.
+bool remembers() {
+    return !g_prints.empty() || std::any_of(g_notes.begin(), g_notes.end(), [](const auto& n) { return !n.second.empty(); });
+}
+
+void seen(const Item& i) { // one item: into the fingerprint, and what is in it waits
+    uint64_t h = idOf(i.guid);
+    g_walk.ids.push_back(h);
+    h = mix(h + i.item);
+    h = mix(h + i.slot);
+    h = mix(h + static_cast<uint64_t>(quantityOf(i)));
+    g_walk.print += h;
+    ++g_walk.seen;
+}
+
+int64_t ticksNow() { LARGE_INTEGER t; QueryPerformanceCounter(&t); return t.QuadPart; }
+int64_t ticksOf(double ms) {
+    static const int64_t second = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return f.QuadPart; }();
+    return static_cast<int64_t>(static_cast<double>(second) * ms / 1000.0);
+}
+
 void walk() { // every frame
     if (vh::invoke<bool>(kLoadingScreen)) {
         if (!g_walk.loading) loaded();
+        return;
+    }
+    if (!remembers()) {
+        g_walk.going = false;
+        if (g_decided || !PLAYER::PLAYER_PED_ID().valid()) return;
+        if (!g_walk.since) g_walk.since = GetTickCount();
+        if (GetTickCount() - g_walk.since < kDecideMs) return;
+        say("no bags in your own bikes yet");
+        g_decided = true;
+        g_walk.loading = false;
         return;
     }
     if (!g_walk.going) {
@@ -239,33 +291,36 @@ void walk() { // every frame
             if (!up.valid()) break;
             top = up;
         }
-        if (!top.valid()) return;
-        g_walk.todo.assign(1, top);
+        if (!top.valid() || !(at.guid == top)) return;
+        g_walk.todo.assign(1, at);
+        g_walk.child = 0;
         g_walk.ids.clear();
         g_walk.print = 0;
         g_walk.seen = 0;
+        seen(at);
         g_walk.going = true;
     }
-    for (int n = 0; n < kItemsAFrame && !g_walk.todo.empty(); ++n) {
-        const Guid id = g_walk.todo.back();
-        g_walk.todo.pop_back();
-        Item i{};
-        if (!readItem(g_walk.inventory, id, i) || ++g_walk.seen > kMostItems) { // it changed under way: again later
-            g_walk.going = false;
-            return;
+    // One question to the game per item, and the clock decides when to go on in the next frame.
+    for (const int64_t until = ticksNow() + ticksOf(kWalkMsAFrame); !g_walk.todo.empty();) {
+        const Item& in = g_walk.todo.back();
+        if (g_walk.child >= std::min(in.children, 4000u)) {
+            g_walk.todo.pop_back();
+            g_walk.child = 0;
+            continue;
         }
-        uint64_t h = 0;
-        for (const uint32_t w : id.w) h = mix(h + w + 1);
-        h = mix(h + i.item);
-        h = mix(h + i.slot);
-        h = mix(h + static_cast<uint64_t>(quantityOf(i)));
-        g_walk.print += h;
-        g_walk.ids.insert(textOf(id));
-        alignas(16) const Guid from = id;
-        for (uint32_t k = 0; k < std::min(i.children, 4000u); ++k, ++n) {
-            Item c{};
-            if (vh::invoke<bool>(kGetChild, g_walk.inventory, &from, k, &c) && c.guid.valid()) g_walk.todo.push_back(c.guid);
+        alignas(16) const Guid from = in.guid;
+        Item c{};
+        const bool there = vh::invoke<bool>(kGetChild, g_walk.inventory, &from, g_walk.child, &c) && c.guid.valid();
+        ++g_walk.child;
+        if (there) {
+            if (g_walk.seen >= kMostItems) {
+                g_walk.going = false;
+                return;
+            }
+            seen(c);
+            if (c.children) g_walk.todo.insert(g_walk.todo.end() - 1, c); // under the one that is being read
         }
+        if (ticksNow() >= until) break;
     }
     if (!g_walk.todo.empty()) return;
     g_walk.going = false;
@@ -404,7 +459,7 @@ void minding(bool mayWait) {
             for (const BagNote& b : bags) {
                 if (std::any_of(now.begin(), now.end(), [&](const BagNote& x) { return x.id == b.id; })) continue; // still in it
                 const auto place = std::find(std::begin(kPlaces), std::end(kPlaces), b.slot) - std::begin(kPlaces);
-                if (place >= BIKESTASH_BAGS || g_carriedIds.count(b.id)) { ++left; continue; } // no room in this version, or the player has that very bag
+                if (place >= BIKESTASH_BAGS || carries(b.id)) { ++left; continue; } // no room in this version, or the player has that very bag
                 const Put how = putBag(g_ownNow->bike, b);
                 if (how == Put::Taken) continue;
                 if (how == Put::Refused && !put && !failed && now.empty()) {

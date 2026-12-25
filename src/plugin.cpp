@@ -19,7 +19,6 @@
 #include <map>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace {
@@ -29,7 +28,7 @@ namespace {
 #endif
 static_assert(BIKESTASH_BAGS == 2 || BIKESTASH_BAGS == 10, "there are two versions: 2 and 10 bags");
 
-constexpr char kVersion[] = "0.9.22";
+constexpr char kVersion[] = "0.9.23";
 constexpr uint32_t kGameBuild = 0x6AF783D4; // 1.0.2.1
 
 // Game functions, only used when their first bytes are the ones of this build.
@@ -37,6 +36,18 @@ constexpr uint64_t kEntityRva = 0x007BA630, kTagsRva = 0x04DB6340, kTagIndexRva 
 constexpr uint8_t kEntityStart[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0xE8, 0x96, 0xCC, 0xC7, 0xFF, 0x48, 0x85, 0xC0, 0x74, 0x1E, 0x48};
 constexpr uint8_t kTagsStart[] = {0x89, 0xC8, 0x25, 0x00, 0x00, 0x3E, 0x00, 0x3D, 0x00, 0x00, 0x04, 0x00};
 constexpr uint8_t kTagIndexStart[] = {0xB8, 0xFF, 0xFF, 0xFF, 0xFF, 0x85, 0xC9, 0x74, 0x19, 0x41, 0x89, 0xCA};
+// The game's table of vehicles and the handle of one in it, as ViceHook's worldGetAll reads them (first seen in VISE, both MIT).
+constexpr uint64_t kVehiclesRva = 0x0ABBE8C8, kHandleRva = 0x002A6520;
+constexpr uint8_t kHandleStart[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x38, 0xC5, 0xF8, 0x57, 0xC0, 0x48, 0x89, 0xD6, 0x48, 0x89, 0xCF};
+struct VehicleTable {
+    uint8_t* storage;
+    uint32_t stride, capacity, used, reserved;
+    uint64_t pages, freeHead;
+    const uint32_t* slots;
+    uint32_t mask, pad;
+};
+using HandleFn = void(const uint8_t* entity, void* handle16, int mode); // mode 0: only looks it up
+HandleFn* g_handle = nullptr;
 using EntityFn = uint8_t*(const void* handle16);
 using TagsFn = uint8_t*(uint32_t component);
 using TagIndexFn = uint64_t(uint32_t, uint64_t, uint32_t, uint32_t);
@@ -75,6 +86,7 @@ constexpr uint64_t kNotMotorbikes[] = {
 constexpr float kFrom = 0.7f, kTo = 2.4f, kSide = 0.9f;
 constexpr float kKeepFrom = 0.3f, kKeepTo = 3.0f, kKeepSide = 1.6f;
 constexpr DWORD kEveryMs = 150;
+constexpr DWORD kLookEveryMs = 500, kLookOnTheMoveMs = 2000, kAskAgainMs = 30000; // the game's whole list of vehicles is long: twice a second is enough, and less while driving
 
 // Bags. Layout and calls as in BikeStash 0.8, tested there; the record layout is from Merge Da Bags (MIT, see CREDITS-AND-LICENCES.txt).
 constexpr uint64_t kInventoryFromVehicle = 0xE4281958371DFEEC, kRoot = 0x3A4F8A203A40DC55, kGetItem = 0x3B546F7668FF1710, kGetChild = 0xD4C7C4BB3265B7A0;
@@ -158,6 +170,11 @@ bool resolve() {
             && matches(base + kQueueRva, kQueueStart, sizeof kQueueStart) && matches(base + kUnlockRva, kUnlockStart, sizeof kUnlockStart);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         g_canWord = false;
+    }
+    __try {
+        if (matches(base + kHandleRva, kHandleStart, sizeof kHandleStart)) g_handle = reinterpret_cast<HandleFn*>(base + kHandleRva);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_handle = nullptr;
     }
     g_base = base;
     g_entity = reinterpret_cast<EntityFn*>(base + kEntityRva);
@@ -325,11 +342,20 @@ uint64_t modelOf(const Vehicle& v) {
     }
 }
 
-bool isMotorbike(const Vehicle& v) {
-    const uint64_t model = modelOf(v); // 64 bits here; the SDK's own wrappers take 32
+bool isMotorbike(uint64_t model) { // 64 bits here; the SDK's own wrappers take 32
+    // The game is asked once per model: there can be hundreds of vehicles around, and every question takes time. A "no" is asked again after a while.
+    struct Kind { bool bike; DWORD asked; };
+    static std::unordered_map<uint64_t, Kind> kinds;
     if (!model || std::find(std::begin(kNotMotorbikes), std::end(kNotMotorbikes), model) != std::end(kNotMotorbikes)) return false;
-    return vh::invoke<BOOL>(kIsBike, model) && !vh::invoke<BOOL>(kIsBicycle, model);
+    const DWORD now = GetTickCount();
+    const auto known = kinds.find(model);
+    if (known != kinds.end() && (known->second.bike || now - known->second.asked < kAskAgainMs)) return known->second.bike;
+    const bool bike = vh::invoke<BOOL>(kIsBike, model) && !vh::invoke<BOOL>(kIsBicycle, model);
+    kinds[model] = {bike, now};
+    return bike;
 }
+
+bool isMotorbike(const Vehicle& v) { return isMotorbike(modelOf(v)); }
 
 struct Place { float back, side; };
 
@@ -368,16 +394,78 @@ void keepSizes() { // every frame: the game can fill in its own data again while
     if (again) say("the game had taken the size of bikes away: set again");
 }
 
-void setSizes(const Entity* all, int n) {
-    for (int i = 0; i < n; ++i) {
-        uint8_t* info = nullptr;
-        __try {
-            uint8_t* e = recordOf(all[i]);
-            info = e ? infoOf(e) : nullptr;
-        } __except (EXCEPTION_EXECUTE_HANDLER) {
-        }
-        if (info && !isSized(info) && isMotorbike(all[i])) sizeOf(info);
+#ifdef BIKESTASH_TIME
+void split(int step);
+#define SPLIT(step) split(step)
+#else
+#define SPLIT(step)
+#endif
+
+// The motorbikes in the world. The game's whole list is read now and then; in between only these few are looked at.
+Entity g_bikes[128];
+int g_bikeCount = 0;
+
+void sizeOfVehicle(const Vehicle& v) {
+    uint8_t* info = nullptr;
+    __try {
+        uint8_t* e = recordOf(v);
+        info = e ? infoOf(e) : nullptr;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
+    if (info) sizeOf(info);
+}
+
+// Only reads: the model of each vehicle in the game's table, and the handle of the motorbikes. ViceHook's own list copies the whole table first, which takes far longer.
+int bikesInTable(Entity* out, int most) { // -1: the table isn't as expected
+    if (!g_handle) return -1;
+    __try {
+        const auto* t = reinterpret_cast<const VehicleTable*>(at64(reinterpret_cast<const uint8_t*>(g_base), static_cast<uint32_t>(kVehiclesRva)));
+        if (!t || !t->storage || !t->slots || !t->mask || t->stride < 0x40 || t->stride > 0x4000 || !t->capacity || t->capacity > 65536 || t->used > t->capacity) return -1;
+        int n = 0;
+        for (uint32_t i = 0; i < t->capacity && n < most; ++i) {
+            if ((t->slots[i] & t->mask) != t->mask) continue; // a free place
+            uint8_t* e = t->storage + static_cast<size_t>(i) * t->stride;
+            const uint8_t* info = infoOf(e);
+            if (!info || !isMotorbike(at64(info, kModelKey))) continue;
+            alignas(16) uint64_t h[2] = {};
+            g_handle(e, h, 0);
+            Entity v{};
+            std::memcpy(&v, h, sizeof h);
+            if (v.valid() && recordOf(v) == e) out[n++] = v; // the handle must lead back to it
+        }
+        return n;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+
+int bikesInList(Entity* out, int most) {
+    static Entity all[700];
+    const int in = std::min(worldGetAll(VH_WORLD_VEHICLES, all, 700), 700);
+    int n = 0;
+    for (int i = 0; i < in && n < most; ++i)
+        if (isMotorbike(all[i])) out[n++] = all[i];
+    return n;
+}
+
+void lookForBikes(DWORD every) {
+    static DWORD last = 0;
+    if (last && GetTickCount() - last < every) {
+        g_bikeCount = static_cast<int>(std::remove_if(g_bikes, g_bikes + g_bikeCount, [](const Entity& v) { return modelOf(v) == 0; }) - g_bikes); // gone since
+        return;
+    }
+    last = GetTickCount();
+    SPLIT(0);
+    static bool told = false;
+    g_bikeCount = bikesInTable(g_bikes, static_cast<int>(std::size(g_bikes)));
+    if (g_bikeCount < 0) {
+        if (!told) say("the table of vehicles can't be read: using ViceHook's list");
+        told = true;
+        g_bikeCount = bikesInList(g_bikes, static_cast<int>(std::size(g_bikes)));
+    }
+    SPLIT(1);
+    for (int i = 0; i < g_bikeCount; ++i) sizeOfVehicle(g_bikes[i]);
+    SPLIT(2);
 }
 
 void sizesBack() {
@@ -395,6 +483,7 @@ void sidesAway();
 #endif
 
 void endHelper();
+void closeNotes();
 
 void allBack() {
     endHelper();
@@ -403,11 +492,12 @@ void allBack() {
 #endif
     numberBack();
     noteNow();
+    closeNotes();
     putBack();
     sizesBack();
 }
 
-// The nearest motorbike the player stands behind. From the game's whole list: GET_CLOSEST_VEHICLE can give a car beside it.
+// The nearest motorbike the player stands behind. From the game's own list: GET_CLOSEST_VEHICLE can give a car beside it.
 bool findBike(const Vector3& me, const Entity* all, int n, Vehicle& found) {
     float least = 99.0f;
     for (int i = 0; i < n; ++i) {
@@ -453,6 +543,14 @@ bool storeOf(const Vehicle& bike, int& inventory, Item& trunk) {
 
 #include "additem.h"
 #include "memory.h"
+#ifdef BIKESTASH_TIME
+#include "timing.h"
+#define TIMED(name, what) { Timed timed_(name); what; }
+#define FRAME_DONE() { frameDone(); benchOnce(); comparePrints(); compareLists(); }
+#else
+#define TIMED(name, what) what
+#define FRAME_DONE()
+#endif
 
 #ifdef BIKESTASH_SIDE_BAGS
 // TRIAL: bags in a motorbike hang on its sides. Plain copies of the game's bag, only to look at; the bags themselves stay in the storage.
@@ -676,6 +774,7 @@ constexpr size_t kScriptMemory = 1u << 24, kPiece = 1u << 12; // it has gaps, so
 constexpr uint32_t kNoteStates = 16; // measured: 2
 constexpr int kNoteItems[] = {-132, 76}; // the bike's item number, from which the game can also get the model
 constexpr int kPiecesAFrame = 256, kNoteTries = 5;
+constexpr double kNoteMsAFrame = 1.0; // and never longer than this, where reading is slow
 struct Note { int32_t number = 0; uint64_t model = 0; size_t at = 0; int tries = 0; DWORD next = 0; } g_note;
 
 bool emptyNote(uintptr_t at) {
@@ -696,7 +795,7 @@ bool emptyNote(uintptr_t at) {
     }
 }
 
-void lookForNote(int pieces) { // a piece of the memory each frame, so that the game doesn't stutter
+void lookForNote(int pieces, double most) { // a piece of the memory each frame, so that the game doesn't stutter
     if (!g_note.number || GetTickCount() < g_note.next) return;
     alignas(16) static uint8_t piece[kPiece + 32];
     uintptr_t memory = 0;
@@ -705,7 +804,8 @@ void lookForNote(int pieces) { // a piece of the memory each frame, so that the 
         g_note.number = 0;
         return;
     }
-    for (; pieces-- > 0 && g_note.at < kScriptMemory; g_note.at += kPiece) {
+    const int64_t until = ticksNow() + ticksOf(most);
+    for (; pieces-- > 0 && g_note.at < kScriptMemory && ticksNow() < until; g_note.at += kPiece) {
         const auto* from = reinterpret_cast<const void*>(memory + g_note.at);
         size_t size = g_note.at + kPiece < kScriptMemory ? sizeof piece : kPiece;
         if (!ReadProcessMemory(GetCurrentProcess(), from, piece, size, &got) || got != size) { // the next page may be a gap
@@ -730,7 +830,7 @@ void lookForNote(int pieces) { // a piece of the memory each frame, so that the 
 void noteNow() { // on unload: at once, all of it
     g_note.next = 0;
     g_note.at = 0;
-    lookForNote(static_cast<int>(kScriptMemory / kPiece));
+    lookForNote(static_cast<int>(kScriptMemory / kPiece), 60000.0);
 }
 
 void numberBack() {
@@ -874,19 +974,22 @@ void setSizesEarly() {
 
 void step() {
     setSizesEarly();
-    static Entity all[700];
-    const int n = std::min(worldGetAll(VH_WORLD_VEHICLES, all, 700), 700);
-    setSizes(all, n);
+    const Ped ped = PLAYER::PLAYER_PED_ID();
+    const bool sits = ped.valid() && PED::IS_PED_IN_ANY_VEHICLE(ped, FALSE, FALSE, FALSE);
+    bool moves = false;
+    if (sits) {
+        const Vehicle ridden = PED::GET_VEHICLE_PED_IS_USING(ped, FALSE);
+        moves = ridden.valid() && ENTITY::GET_ENTITY_SPEED(ridden) > kClosesAtSpeed;
+        if (moves) setOpen(ridden, false);
+    }
+    lookForBikes(moves ? kLookOnTheMoveMs : kLookEveryMs);
+    const Entity* all = g_bikes;
+    const int n = g_bikeCount;
 #ifdef BIKESTASH_SIDE_BAGS
     static int turn = 0;
     if (++turn % 4 == 0) showSides(ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), TRUE), all, n);
 #endif
-    const Ped ped = PLAYER::PLAYER_PED_ID();
-    if (ped.valid() && PED::IS_PED_IN_ANY_VEHICLE(ped, FALSE, FALSE, FALSE)) {
-        const Vehicle ridden = PED::GET_VEHICLE_PED_IS_USING(ped, FALSE);
-        if (ridden.valid() && ENTITY::GET_ENTITY_SPEED(ridden) > kClosesAtSpeed) setOpen(ridden, false);
-    }
-    if (!ped.valid() || PED::IS_PED_IN_ANY_VEHICLE(ped, FALSE, FALSE, FALSE) || PED::GET_VEHICLE_PED_IS_ENTERING(ped, FALSE).valid()) {
+    if (!ped.valid() || sits || PED::GET_VEHICLE_PED_IS_ENTERING(ped, FALSE).valid()) {
         lendBack();
         if (ped.valid()) mindOwn(ENTITY::GET_ENTITY_COORDS(ped, TRUE), all, n);
         return;
@@ -985,15 +1088,16 @@ void scriptMain() {
     DWORD stowSeen = 0, lidSeen = 0;
     for (;;) {
         if (g_entity) {
-            step();
-            minding(true);
+            TIMED("step", step());
+            TIMED("minding", minding(true));
         }
         for (const DWORD until = GetTickCount() + kEveryMs; GetTickCount() < until;) {
             WAIT(0);
-            if (g_entity) keepSizes();
-            if (g_entity) walk();
-            if (g_entity) gettingOn();
-            if (g_entity) lookForNote(kPiecesAFrame);
+            FRAME_DONE();
+            if (g_entity) TIMED("sizes", keepSizes());
+            if (g_entity) TIMED("walk", walk());
+            if (g_entity) TIMED("gettingOn", gettingOn());
+            if (g_entity) TIMED("note", lookForNote(kPiecesAFrame, kNoteMsAFrame));
             if (!g_given.info) continue;
             if (offered(kStowBag)) stowSeen = GetTickCount(); // the press itself takes the prompt away
             if (const uint8_t* lid = offered(kOpenClose)) {
