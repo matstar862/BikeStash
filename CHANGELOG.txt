@@ -1,3 +1,8 @@
+0.13.2
+- One set of files: no more choosing between a "2 bags" and a "10 bags" folder. It starts with room for 2 bags; for 10, turn on "Room for 10 bags" in the settings or put bags = 10 in BikeStash.ini.
+- Had the 10-bag version? The new BikeStash.ini says 2. Set it to 10 again BEFORE you start the game, or bags in your own bikes may be lost.
+- Nothing else changed.
+
 0.13.1
 - The menu page has two settings now: show bags on the bike, and room for 10 bags. "Keep parked bikes" is no longer in the menu: parked bikes with bags still stay where you left them.
 

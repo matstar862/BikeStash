@@ -14,7 +14,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")  # no VC
 set(VICEHOOK_SDK "${CMAKE_SOURCE_DIR}/../sdk/vicehook-0.27.0" CACHE PATH "ViceHook SDK folder (inc/ and lib/)")
 
 
-# Two versions of the same file: 2 bags and 10 bags. Players install one of them.
+# The same mod with another starting number of bags, used when there is no BikeStash.ini. Players get the 2-bags one; the setting changes it to 10.
 foreach(BAGS 2 10)
   set(T BikeStash${BAGS})
   add_library(${T} SHARED src/plugin.cpp)

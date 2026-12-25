@@ -31,7 +31,7 @@ namespace {
 #endif
 static_assert(BIKESTASH_BAGS == 2 || BIKESTASH_BAGS == 10, "there are two versions: 2 and 10 bags");
 
-constexpr char kVersion[] = "0.13.1";
+constexpr char kVersion[] = "0.13.2";
 constexpr uint32_t kGameBuild = 0x6AF783D4; // 1.0.2.1
 
 // Game functions, only used when their first bytes are the ones of this build.

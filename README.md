@@ -18,9 +18,8 @@ In the normal game, motorbikes are left out: stash bags only go in vehicles with
 - A parked motorbike with bags in it stays where you left it (at most 4 bikes)
 - No extra keys to learn. A few settings, in VISE's menu or in a small text file
 
-## Both versions are in the download, install ONE
-- **2 bags:** closer to the normal game
-- **10 bags:** for big jobs
+## 2 or 10 bags, you choose
+It starts with room for 2 bags, closer to the normal game. For big jobs, turn on "Room for 10 bags" in the settings.
 
 ## Requirements
 - Game build 1.0.2.1, offline story mode only
@@ -30,7 +29,7 @@ In the normal game, motorbikes are left out: stash bags only go in vehicles with
 ## Installation
 1. Back up your saves.
 2. Install [ViceHook](https://github.com/0x000NULL/vicehook) if you don't have it.
-3. Download `BikeStash-0.13.1.zip` from the [Releases](../../releases) page. Close the game and unzip it. Open the `2 bags` or the `10 bags` folder and copy `BikeStash.asi` and `BikeStash.ini` from it into your mods folder, the one that holds `ViceHook.dll`. To change version later, use the setting "Room for 10 bags" or change `bags` in `BikeStash.ini`.
+3. Download `BikeStash-0.13.2.zip` from the [Releases](../../releases) page. Close the game and unzip it. Copy `BikeStash.asi` and `BikeStash.ini` into your mods folder, the one that holds `ViceHook.dll`. It starts with room for 2 bags; for 10, see Settings.
 4. Start the game.
 
 **To remove it:** take your bags out of your bikes, close the game and delete `BikeStash.asi`, `BikeStash.ini` and `BikeStash-bags.txt`.
@@ -41,7 +40,7 @@ In the normal game, motorbikes are left out: stash bags only go in vehicles with
 | ![Bags on the bike](pictures/1-bags-on-the-bike.jpg)<br>See your bags on the bike | ![Riding with bags](pictures/3-ride-with-bags.jpg)<br>They stay on while you ride |
 | ![Alone, then with a passenger](pictures/10-bags-make-room.jpg)<br>The bags move back when somebody gets on behind you | ![Jason and Lucia on one bike](pictures/9-jason-and-lucia.jpg)<br>Room for two, and the bags |
 | ![Passenger, from the side](pictures/7-room-for-a-passenger.jpg)<br>A passenger with bags on the bike | ![Passenger, from behind](pictures/8-passenger-from-behind.jpg)<br>The same from behind |
-| ![Storage, 10 bags](pictures/2-10-bags-storage.jpg)<br>The 10-bag version | ![Storage, 2 bags](pictures/6-main-2-bags-storage.jpg)<br>The 2-bag version |
+| ![Storage, 10 bags](pictures/2-10-bags-storage.jpg)<br>Room for 10 bags | ![Storage, 2 bags](pictures/6-main-2-bags-storage.jpg)<br>Room for 2 bags |
 | ![Selling to the fence](pictures/4-sell-to-fence.jpg)<br>Sell at the fence | ![The bag badge on the map](pictures/5-map-badge.jpg)<br>The bag badge on the map |
 
 ## How to use
@@ -53,11 +52,11 @@ In the normal game, motorbikes are left out: stash bags only go in vehicles with
 ## Settings
 In the game: VISE's menu (F4 or Insert) > Extensions & Custom Menus > BikeStash. Without VISE: open `BikeStash.ini` with the game closed.
 - **Show bags on the bike:** on or off
-- **Room for 10 bags:** on for 10, off for 2. Counts from the next start of the game
+- **Room for 10 bags:** on for 10 (`bags = 10` in the file), off for 2. Counts from the next start of the game
 
 ## Please know
 - **Bikes you don't own are not saved.** After loading a save, the bike and its bags are gone. Your own registered bikes keep theirs.
-- **Before you update or remove the mod, or go from 10 bags to 2:** take your bags out of your own bikes, or they may be lost.
+- **Before you update or remove the mod, or go from 10 bags to 2:** take your bags out of your own bikes, or they may be lost. Updating with 10 bags? Set `BikeStash.ini` to 10 again before you start the game.
 - **No bag badge, or the fence doesn't see your bags?** Get off the bike and on again, or ride it once.
 - **Not tested yet:** storing a bike in a garage, keyboard, dying, being arrested or thrown off with bags on the bike, and mods that change trunk sizes.
 
