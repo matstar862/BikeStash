@@ -1,0 +1,19 @@
+0.13.0
+- New: see your bags. Up to two of the bags in a motorbike hang on its sides, and they make room when somebody sits behind you. The Ragno and the Nimbe have a box of their own, so nothing extra shows there.
+- New: a settings page in VISE's menu (Insert > Extensions & Custom Menus > BikeStash): show bags or not, room for 2 or 10 bags, keep parked bikes. No VISE? Change BikeStash.ini instead.
+- New: a parked motorbike with bags in it stays where you left it while you are far away (at most 4 bikes).
+- Fixed: driving your own bike into a mod shop with bags in it said that the vehicle wasn't registered.
+- Tested with Lucia and Jason.
+- Updating? Take the bags out of your own bikes first. Bags left in them may be lost. Copy both files: BikeStash.asi and BikeStash.ini.
+
+0.9.25
+- Fixed: a bag could wrongly appear in your own bike if you put it in, went back to an older save and played on from there.
+
+0.9.24
+- A small speed update: the mod stops reading your inventory when there are no bags to remember.
+
+0.9.23
+- Much lighter on your game: from about 0.40 ms to 0.01 ms per frame in a busy street on my PC. Thanks to Ionosphere on gta6-mods.fr, who measured the slowdown and reported it.
+
+0.9.22
+- First public release: stash bags on motorbikes, 2-bag and 10-bag versions in one download.

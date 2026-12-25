@@ -9,7 +9,7 @@ CREDITS
 - NaveeleaL, VItamins / Merge Da Bags (MIT, licence below): the layout of inventory records and the call that moves a bag.
 - 0x000NULL, ViceHook (https://github.com/0x000NULL/vicehook) (licence below): the SDK, and where that table is.
 - DurtyFree, gta-vi-data-dumps (https://github.com/DurtyFree/gta-vi-data-dumps) (facts only): the list of motorcycles. ZBGC, Back Seat Bags (MIT, no code used): that a bag can be attached to a vehicle.
-- letilav0, VISE (https://github.com/letilav0/VISE) (facts only, no code used): where the game keeps the function that gives a button its words, and how the game's table of vehicles is laid out.
+- letilav0, VISE (https://github.com/letilav0/VISE) (MIT, licence below): its table for menu pages (src/vise_menu_ext.h), used for the settings page. Also facts: where the game keeps the function that gives a button its words, and how the game's table of vehicles is laid out.
 - Maxello1 and the Stash Bag contributors, kerosene-stash-bag (https://github.com/Maxello1/kerosene-stash-bag) (MIT, licence below): the request that adds an item (src/additem.h), used to put remembered bags back.
 - DarthPotato, gta6-mod-research (https://github.com/DarthPotato/gta6-mod-research): the fixed ID of an owned vehicle and the way to the scripts' memory. Facts only, no code. Selling from your own motorbike came from this.
 
@@ -94,6 +94,31 @@ KEROSENE STASH BAG, by Maxello1 and contributors (MIT)
 MIT License
 
 Copyright (c) 2026 Maxello1 and the Stash Bag contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==============================================================================
+VISE, by letilav0 (MIT)
+==============================================================================
+MIT License
+
+Copyright (c) 2026 letilav0
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

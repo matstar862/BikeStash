@@ -229,7 +229,7 @@ void walked() { // a whole walk is done
     } else if (!g_decided) {
         if (!g_walk.since) g_walk.since = now;
         if (!same || now - g_walk.since < kDecideMs) return;
-        say(g_prints.empty() ? "no bags in your own bikes yet" : "this save isn't known: no bags in your own bikes");
+        say(g_prints.empty() ? "no bags in your own bikes yet" : "no bags noted for this save (normal when your own bikes had none)");
         g_decided = true;
         g_walk.loading = false;
     }
@@ -461,7 +461,7 @@ void minding(bool mayWait) {
             for (const BagNote& b : bags) {
                 if (std::any_of(now.begin(), now.end(), [&](const BagNote& x) { return x.id == b.id; })) continue; // still in it
                 const auto place = std::find(std::begin(kPlaces), std::end(kPlaces), b.slot) - std::begin(kPlaces);
-                if (place >= BIKESTASH_BAGS || carries(b.id)) { ++left; continue; } // no room in this version, or the player has that very bag
+                if (place >= g_bags || carries(b.id)) { ++left; continue; } // no room in this version, or the player has that very bag
                 const Put how = putBag(g_ownNow->bike, b);
                 if (how == Put::Taken) continue;
                 if (how == Put::Refused && !put && !failed && now.empty()) {

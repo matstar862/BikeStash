@@ -6,6 +6,8 @@
 // No game file and no game code is changed. How the boot menu decides: korpsicle, Real Garages VI (MIT, see CREDITS-AND-LICENCES.txt);
 // the tag and the flag were found for this mod.
 #include "natives.h"
+#include <psapi.h>
+#include "vise_menu_ext.h"
 
 #include <algorithm>
 #include <cmath>
@@ -19,6 +21,7 @@
 #include <map>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -28,7 +31,7 @@ namespace {
 #endif
 static_assert(BIKESTASH_BAGS == 2 || BIKESTASH_BAGS == 10, "there are two versions: 2 and 10 bags");
 
-constexpr char kVersion[] = "0.9.25";
+constexpr char kVersion[] = "0.13.0";
 constexpr uint32_t kGameBuild = 0x6AF783D4; // 1.0.2.1
 
 // Game functions, only used when their first bytes are the ones of this build.
@@ -74,7 +77,11 @@ constexpr uint8_t kOpenLoadSpace = 2;
 constexpr uint32_t kStorageFlags = 0x419;
 constexpr uint8_t kNoStorage = 0x80; // the game offers no STORAGE at such a model: used while the bike is closed
 constexpr uint32_t kStorageClass = 0x138; // how many bags fit: read once, about a second after a vehicle appears. Bikes have none set, which gives 4
-constexpr uint32_t kSize = BIKESTASH_BAGS == 2 ? 0x5A35C197 : 0xF8C87D86;
+// The game's own storage classes and how many bags they hold (korpsicle, Real Garages VI).
+struct Room { int bags; uint32_t kind; };
+constexpr Room kRooms[] = {{2, 0x5A35C197}, {4, 0xEFFB6D24}, {6, 0xA53B57A1}, {8, 0x141D3563}, {10, 0xF8C87D86}};
+int g_bags = BIKESTASH_BAGS; // the player's choice, see settings.h
+uint32_t kSize = BIKESTASH_BAGS == 2 ? 0x5A35C197 : 0xF8C87D86; // set once, before anything reads it
 
 constexpr uint64_t kIsBike = 0xDEDA33888CCE42E0, kIsBicycle = 0xD7CA5AE9D45F5198;
 constexpr uint64_t kFirstCarried = 0xB0D3D66927F932D5; // the bag on the back counts
@@ -478,16 +485,18 @@ void sizesBack() {
     }
 }
 
-#ifdef BIKESTASH_SIDE_BAGS
+#if 1 // show_bags
 void sidesAway();
 #endif
 
 void endHelper();
 void closeNotes();
 
+void menusAway(); // menu.h
 void allBack() {
     endHelper();
-#ifdef BIKESTASH_SIDE_BAGS
+    menusAway();
+#if 1 // show_bags
     sidesAway();
 #endif
     numberBack();
@@ -541,6 +550,7 @@ bool storeOf(const Vehicle& bike, int& inventory, Item& trunk) {
     return found.guid.valid() && readItem(inventory, found.guid, root) && findChild(inventory, root, kTrunkSlot, trunk);
 }
 
+#include "settings.h"
 #include "additem.h"
 #include "memory.h"
 #ifdef BIKESTASH_TIME
@@ -552,15 +562,32 @@ bool storeOf(const Vehicle& bike, int& inventory, Item& trunk) {
 #define FRAME_DONE()
 #endif
 
-#ifdef BIKESTASH_SIDE_BAGS
-// TRIAL: bags in a motorbike hang on its sides. Plain copies of the game's bag, only to look at; the bags themselves stay in the storage.
+#if 1 // show_bags
+// show_bags: up to two of the bags in a motorbike hang on its sides. Copies of the game's bag, only to look at: never linked to a stored bag, so they can't be taken, sold or doubled.
 constexpr uint64_t kBagModel = 0xCC8B2EC5037E818D;
 constexpr uint64_t kDeleteEntity = 0x42E65B68B32C7387;
-constexpr uint64_t kSetItemForEntity = 0x9B10D2F10DC7C11E; // (inventory, object, item): the object then looks like that bag
-constexpr float kBagBack = -0.55f, kBagSide = 0.24f, kBagUp = 0.30f, kSeenM = 40.0f;
-constexpr uint64_t kSetLookNumber = 0x95D8CC32BFAFCE0B; // (object, effect, value name, number): the game sets how full a bag looks with it, 0 to 1
+constexpr float kSeenM = 40.0f;
+struct Hang { uint64_t model; float back, side, up, roll; }; // where the bags hang, metres from the bike's middle; roll: how far they lean out, degrees
+constexpr Hang kHangs[] = {
+    {0, -0.55f, 0.24f, 0.30f, 0.0f}, // any other motorbike
+    {0xABC6A0AF403D7B74, -0.62f, 0.26f, 0.16f, 0.0f}, // Zombie
+    {0x94A0AD092C470C9D, -0.58f, 0.27f, 0.17f, 0.0f}, // Avarus
+    {0xA31EFFE428B7274C, -0.62f, 0.28f, 0.16f, 0.0f}, // Nightblade
+    {0x036FE6FD0A3959A0, -0.55f, 0.27f, 0.20f, 0.0f}, // Pulse
+    {0x64C00B97DCD65192, -0.52f, 0.20f, 0.19f, 0.0f}, // Aphid
+    {0x5CC62112F58B4E42, 0.0f, 0.0f, 0.0f, 0.0f}, // Ragno: has a box of its own, no bags to see
+    {0xA4E829B7E368EF47, 0.0f, 0.0f, 0.0f, 0.0f}, // Nimbe: the same
+};
+const Hang& hangOf(uint64_t model) {
+    for (const Hang& h : kHangs)
+        if (h.model == model) return h;
+    return kHangs[0];
+}
+constexpr uint64_t kSetLookNumber = 0x95D8CC32BFAFCE0B; // (object, effect, value name, number): how flat a bag looks: 0 is full, 1 is empty
 constexpr uint32_t kBagEffect = 770636509, kBagFill = 1812207888;
-struct Sides { Vehicle bike{}; Object bags[2]{}; Guid items[2]{}; bool used = false; } g_sides[8];
+// With somebody on the back seat the bags hang a little further back and up, or they go through that person's legs.
+constexpr float kTwoBack = -0.18f, kTwoSide = 0.04f, kTwoUp = 0.03f;
+struct Sides { Vehicle bike{}; Object bags[2]{}; Guid items[2]{}; bool used = false, two = false; } g_sides[8];
 
 void removeBag(Object& bag) {
     if (bag.valid() && ENTITY::DOES_ENTITY_EXIST(bag)) {
@@ -577,12 +604,26 @@ void removeSides(Sides& s) {
     s = {};
 }
 
-void showSides(const Vector3& me, const Entity* all, int n) {
+void hangBag(const Sides& s, uint32_t k) {
+    const Hang& h = hangOf(modelOf(s.bike));
+    const float side = h.side + (s.two ? kTwoSide : 0.0f);
+    Vector3 where{}, turn{};
+    where.x = k ? -side : side;
+    where.y = h.back + (s.two ? kTwoBack : 0.0f);
+    where.z = h.up + (s.two ? kTwoUp : 0.0f);
+    turn.y = k ? -h.roll : h.roll;
+    turn.z = 1.5707963f; // a quarter turn: this native takes radians (90.0f hung the bags 27 degrees askew)
+    ENTITY::ATTACH_ENTITY_TO_ENTITY(s.bags[k], s.bike, 0, where, turn, FALSE, FALSE, FALSE, FALSE, 2);
+}
+
+// True: a bag was made, and that waits a few frames. The list of vehicles is old then: the caller starts its turn again.
+bool showSides(const Vector3& me, const Entity* all, int n) {
     const auto inSight = [&me](const Entity& e) { const Vector3 c = ENTITY::GET_ENTITY_COORDS(e, TRUE); return std::hypot(c.x - me.x, c.y - me.y) < kSeenM; };
     for (Sides& s : g_sides)
         if (s.used && (!ENTITY::DOES_ENTITY_EXIST(s.bike) || !inSight(s.bike))) removeSides(s);
     for (int i = 0; i < n; ++i) {
         if (!inSight(all[i]) || !isMotorbike(all[i])) continue;
+        if (hangOf(modelOf(all[i])).side == 0.0f) continue;
         int inventory = 0;
         Item trunk{};
         const uint32_t count = storeOf(all[i], inventory, trunk) ? trunk.children : 0;
@@ -592,6 +633,9 @@ void showSides(const Vector3& me, const Entity* all, int n) {
         for (Sides& s : g_sides)
             if (!mine && count && !s.used) (mine = &s)->bike = all[i], s.used = true;
         if (!mine) continue;
+        const Entity behind = VEHICLE::GET_PED_IN_VEHICLE_SEAT(mine->bike, 0);
+        const bool moved = behind.valid() != mine->two;
+        mine->two = behind.valid();
         for (uint32_t k = 0; k < 2; ++k) {
             Object& bag = mine->bags[k];
             Item stored{};
@@ -599,28 +643,30 @@ void showSides(const Vector3& me, const Entity* all, int n) {
             const bool there = k < count && vh::invoke<bool>(kGetChild, inventory, &from, k, &stored) && stored.guid.valid();
             if (!there || !(stored.guid == mine->items[k])) removeBag(bag); // another bag has this place now
             if (!there) continue;
-            if (bag.valid() && ENTITY::DOES_ENTITY_EXIST(bag)) continue;
+            if (bag.valid() && ENTITY::DOES_ENTITY_EXIST(bag)) {
+                vh::invoke<void>(kSetLookNumber, bag, kBagEffect, kBagFill, 0.0f); // every time: the game sets a number of its own just after the bag is made
+                if (moved) hangBag(*mine, k);
+                continue;
+            }
             Vector3 at = ENTITY::GET_ENTITY_COORDS(mine->bike, TRUE);
             at.z += 1.0f;
-            if (!spawnObject(kBagModel, at, &bag)) continue;
-            Vector3 where{}, turn{};
-            where.x = k ? -kBagSide : kBagSide;
-            where.y = kBagBack;
-            where.z = kBagUp;
-            turn.z = 90.0f;
-            alignas(16) const Guid item = stored.guid;
-            vh::invoke<void>(kSetItemForEntity, inventory, bag, &item);
-            vh::invoke<void>(kSetLookNumber, bag, kBagEffect, kBagFill, 1.0f);
+            if (!spawnObject(kBagModel, at, &bag)) return true;
+            if (!ENTITY::DOES_ENTITY_EXIST(mine->bike)) {
+                removeSides(*mine);
+                return true;
+            }
             mine->items[k] = stored.guid;
             ENTITY::SET_ENTITY_COLLISION(bag, FALSE, FALSE, FALSE);
-            ENTITY::ATTACH_ENTITY_TO_ENTITY(bag, mine->bike, 0, where, turn, FALSE, FALSE, FALSE, FALSE, 2);
+            hangBag(*mine, k);
+            return true;
         }
         if (!count) removeSides(*mine);
     }
+    return false;
 }
 #endif
 
-#ifdef BIKESTASH_SIDE_BAGS
+#if 1 // show_bags
 void sidesAway() {
     for (Sides& s : g_sides) removeSides(s);
 }
@@ -715,11 +761,27 @@ bool holdsBags(const Vehicle& bike) {
     return found.guid.valid() && readItem(inventory, found.guid, root) && findChild(inventory, root, kTrunkSlot, trunk) && bagsIn(inventory, trunk, bags) && !bags.empty();
 }
 
+#include "parked.h"
+HMODULE g_module = nullptr;
+#include "menu.h"
+
 constexpr float kRidesAtSpeed = 3.0f; // metres a second
 constexpr uint64_t kSitsIn = 0x86DCF03D57F755E2;
 
+// Inside a garage the game asks whether the bike is the player's: with the link off and another number it says "unregistered". Nobody sells to a fence there, so it is the player's again
+// for as long as it is indoors. The bags stay in the bike itself and in the notes.
+bool indoors(const Vehicle& bike) { return INTERIOR::GET_INTERIOR_FROM_ENTITY(bike) != 0; }
+
 void mindOwn(const Vector3& me, const Entity* all, int n) { // when the player isn't behind a bike
     if (g_unlinked.on) {
+        if (ENTITY::DOES_ENTITY_EXIST(g_unlinked.bike) && indoors(g_unlinked.bike)) {
+            char t[100];
+            std::snprintf(t, sizeof t, "own bike: indoors (%d), so it is the player's own again", INTERIOR::GET_INTERIOR_FROM_ENTITY(g_unlinked.bike));
+            say(t);
+            numberBack();
+            linkBack();
+            return;
+        }
         if (ENTITY::DOES_ENTITY_EXIST(g_unlinked.bike) && ownHasBags() && farFrom(me, g_unlinked.bike) < kOwnFar) return;
         linkBack();
         return;
@@ -727,7 +789,7 @@ void mindOwn(const Vector3& me, const Entity* all, int n) { // when the player i
     if (!g_decided) return;
     const Ped ped = PLAYER::PLAYER_PED_ID();
     for (int i = 0; i < n; ++i) {
-        if (farFrom(me, all[i]) > kOwnNear || !isMotorbike(all[i])) continue;
+        if (farFrom(me, all[i]) > kOwnNear || !isMotorbike(all[i]) || indoors(all[i])) continue;
         alignas(16) int32_t where[4] = {};
         alignas(16) Guid own{};
         vh::invoke<void>(kItemOnEntity, all[i], where, &own);
@@ -985,9 +1047,9 @@ void step() {
     lookForBikes(moves ? kLookOnTheMoveMs : kLookEveryMs);
     const Entity* all = g_bikes;
     const int n = g_bikeCount;
-#ifdef BIKESTASH_SIDE_BAGS
+#if 1 // show_bags
     static int turn = 0;
-    if (++turn % 4 == 0) showSides(ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), TRUE), all, n);
+    if (g_showBags && ++turn % 4 == 0 && showSides(ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), TRUE), all, n)) return;
 #endif
     if (!ped.valid() || sits || PED::GET_VEHICLE_PED_IS_ENTERING(ped, FALSE).valid()) {
         lendBack();
@@ -1073,27 +1135,30 @@ void stow() {
     say("the game didn't stow the bag");
 }
 
-HMODULE g_module = nullptr;
 
 void scriptMain() {
     endHelper();
+    makeMenus();
     readNotes(g_module);
     char line[120];
-    std::snprintf(line, sizeof line, "loaded, version %s, %d bags", kVersion, BIKESTASH_BAGS);
+    std::snprintf(line, sizeof line, "loaded, version %s, %d bags", kVersion, g_bags);
     say(line);
     if (!resolve()) say("this isn't game build 1.0.2.1: bikes stay as they are");
     if (g_entity) keptLinkBack();
     if (g_entity) keptNumberBack();
+    if (g_entity) keptParkedBack();
     if (g_entity) setSizesEarly();
     DWORD stowSeen = 0, lidSeen = 0;
     for (;;) {
         if (g_entity) {
             TIMED("step", step());
             TIMED("minding", minding(true));
+            TIMED("parked", keepParked());
         }
         for (const DWORD until = GetTickCount() + kEveryMs; GetTickCount() < until;) {
             WAIT(0);
             FRAME_DONE();
+            TIMED("menus", watchMenus());
             if (g_entity) TIMED("sizes", keepSizes());
             if (g_entity) TIMED("walk", walk());
             if (g_entity) TIMED("gettingOn", gettingOn());
@@ -1125,6 +1190,7 @@ void scriptMain() {
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         g_module = module;
+        readSettings(module);
         g_helper = CreateThread(nullptr, 0, sizesWhileLoading, nullptr, 0, nullptr);
         scriptRegister(module, scriptMain);
         unloadHandlerRegister(module, allBack);
