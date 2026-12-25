@@ -6,24 +6,23 @@
 // Windows' own SetEvent, with an event the loop looks at. The events are never closed: a late call finds one nobody reads.
 #pragma once
 
-enum Setting { kShowRow, kTenRow, kKeepRow, kRows };
+enum Setting { kShowRow, kTenRow, kRows }; // keep_parked is only in BikeStash.ini: not useful enough for the menu
 struct Row { const char* label; const char* help; };
 constexpr Row kRow[kRows] = {
     {"Show bags on the bike", "Up to two of the stored bags hang on the sides of a motorbike. Changes at once."},
     {"Room for 10 bags", "On: 10 bags fit on a motorbike. Off: 2 bags. Counts from the next start of the game. Take the extra bags out in every save before turning it off."},
-    {"Keep parked bikes", "A parked motorbike with bags in it stays where you left it (at most 4 bikes). Changes at once."},
 };
 constexpr DWORD kViseEveryMs = 1000, kViseSearchMs = 10000;
 
 HANDLE g_used[kRows]{};            // set by VISE; the loop resets them
 bool g_pressed[kRows]{};           // set by ViceHook's page, on the script thread
-int g_page = 0, g_pageRow[kRows]{-1, -1, -1};
+int g_page = 0, g_pageRow[kRows]{-1, -1};
 HMODULE g_viseModule = nullptr;    // the vise-menu our page is on
 const vise_menu_ext_v1* g_vise = nullptr; // in its memory: only touched through ViseLock
 vise_menu_ext_handle_t g_visePage = 0, g_viseRow[kRows]{};
 wchar_t g_viseFile[1024]{};        // VISE gives every reload a new file name, so it tells them apart
 
-int settingNow(int row) { return row == kShowRow ? g_showBags : row == kTenRow ? g_bagsNext == 10 : g_keepParked; }
+int settingNow(int row) { return row == kShowRow ? g_showBags : g_bagsNext == 10; }
 
 struct ViseLock { // keeps vise-menu loaded while its table is used, if it is still the one our page is on
     HMODULE module = nullptr;
@@ -142,15 +141,11 @@ void changeSetting(int row) {
             return;
         }
         g_bagsNext = value ? 10 : 2;
-    } else if (row == kShowRow) {
+    } else {
         g_showBags = value != 0;
         if (!value) sidesAway();
-    } else {
-        g_keepParked = value != 0;
-        for (Vehicle& v : g_parked)
-            if (!value && v.valid()) giveParkedBack(v, "keep parked bikes is off: given back to the game");
     }
-    const bool kept = row == kTenRow ? keepSetting(L"bags", g_bagsNext) : keepSetting(row == kShowRow ? L"show_bags" : L"keep_parked", value);
+    const bool kept = row == kTenRow ? keepSetting(L"bags", g_bagsNext) : keepSetting(L"show_bags", value);
     std::snprintf(line, sizeof line, "setting: %s: %s%s", kRow[row].label, value ? "on" : "off", kept ? "" : " (NOT kept: BikeStash.ini can't be written)");
     say(line);
     if (!kept) showNotification("BikeStash: BikeStash.ini can't be written, so this change is lost when the game closes.");

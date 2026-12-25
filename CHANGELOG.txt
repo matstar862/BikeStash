@@ -1,3 +1,6 @@
+0.13.1
+- The menu page has two settings now: show bags on the bike, and room for 10 bags. "Keep parked bikes" is no longer in the menu: parked bikes with bags still stay where you left them.
+
 0.13.0
 - New: see your bags. Up to two of the bags in a motorbike hang on its sides, and they make room when somebody sits behind you. The Ragno and the Nimbe have a box of their own, so nothing extra shows there.
 - New: a settings page in VISE's menu (Insert > Extensions & Custom Menus > BikeStash): show bags or not, room for 2 or 10 bags, keep parked bikes. No VISE? Change BikeStash.ini instead.

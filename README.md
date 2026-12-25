@@ -15,7 +15,7 @@ In the normal game, motorbikes are left out: stash bags only go in vehicles with
 - Your own registered bikes keep their bags, also after loading a save and when Scooter Bro brings them
 - Works on all 19 motorbikes, from the little Aphid to the big Sovereign
 - See your bags: up to two of them hang on the sides of the bike (can be turned off)
-- A parked motorbike with bags in it stays where you left it (at most 4 bikes, can be turned off)
+- A parked motorbike with bags in it stays where you left it (at most 4 bikes)
 - No extra keys to learn. A few settings, in VISE's menu or in a small text file
 
 ## Both versions are in the download, install ONE
@@ -30,7 +30,7 @@ In the normal game, motorbikes are left out: stash bags only go in vehicles with
 ## Installation
 1. Back up your saves.
 2. Install [ViceHook](https://github.com/0x000NULL/vicehook) if you don't have it.
-3. Download `BikeStash-0.13.0.zip` from the [Releases](../../releases) page. Close the game and unzip it. Open the `2 bags` or the `10 bags` folder and copy `BikeStash.asi` and `BikeStash.ini` from it into your mods folder, the one that holds `ViceHook.dll`. To change version later, use the setting "Room for 10 bags" or change `bags` in `BikeStash.ini`.
+3. Download `BikeStash-0.13.1.zip` from the [Releases](../../releases) page. Close the game and unzip it. Open the `2 bags` or the `10 bags` folder and copy `BikeStash.asi` and `BikeStash.ini` from it into your mods folder, the one that holds `ViceHook.dll`. To change version later, use the setting "Room for 10 bags" or change `bags` in `BikeStash.ini`.
 4. Start the game.
 
 **To remove it:** take your bags out of your bikes, close the game and delete `BikeStash.asi`, `BikeStash.ini` and `BikeStash-bags.txt`.
@@ -49,9 +49,8 @@ In the normal game, motorbikes are left out: stash bags only go in vehicles with
 4. To sell, ride the bike to a fence, get off and sell as usual.
 
 ## Settings
-In the game: VISE's menu (Insert) > Extensions & Custom Menus > BikeStash. Without VISE: open `BikeStash.ini` with the game closed.
+In the game: VISE's menu (F4 or Insert) > Extensions & Custom Menus > BikeStash. Without VISE: open `BikeStash.ini` with the game closed.
 - **Show bags on the bike:** on or off
-- **Keep parked bikes:** on or off
 - **Room for 10 bags:** on for 10, off for 2. Counts from the next start of the game
 
 ## Please know
