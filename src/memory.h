@@ -198,7 +198,6 @@ struct Walk {
     DWORD next = 0, since = 0;
     int64_t born = 0; // the game's clock when this game was first seen
     bool going = false, loading = true;
-    bool settled = false; // this save has no bags to remember, and that is noted: nothing to read until a bag goes in
 } g_walk;
 
 void forgetOwn();
@@ -237,13 +236,10 @@ void walked() { // a whole walk is done
     note(g_walk.print);
 }
 
-// The inventory is only read to find out which save this is, and while there are bags in own motorbikes.
+// Only for players who have, or had, bags in their own motorbikes. For everyone else there is nothing to look up and nothing to note.
+// It must go on also while there are NO bags (0.9.24 stopped then, wrongly): the same inventory can come back later, and an older line would give it its old bags again.
 bool remembers() {
-    if (std::any_of(g_notes.begin(), g_notes.end(), [](const auto& n) { return !n.second.empty(); })) {
-        g_walk.settled = false;
-        return true;
-    }
-    return !g_prints.empty() && !g_walk.settled;
+    return !g_prints.empty() || std::any_of(g_notes.begin(), g_notes.end(), [](const auto& n) { return !n.second.empty(); });
 }
 
 void seen(const Item& i) { // one item: into the fingerprint, and what is in it waits
@@ -329,10 +325,8 @@ void walk() { // every frame
     }
     if (!g_walk.todo.empty()) return;
     g_walk.going = false;
-    const uint64_t before = g_walk.last;
     walked();
     g_walk.next = GetTickCount() + kWalkEveryMs; // a rest after each whole reading, also where reading is slow
-    g_walk.settled = g_decided && before == g_walk.print; // twice the same and noted; with bags remembers() takes it back
 }
 
 bool bagsIn(int inventory, const Item& trunk, std::vector<BagNote>& out) { // false: something can't be read
