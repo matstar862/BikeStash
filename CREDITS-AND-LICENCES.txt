@@ -12,7 +12,6 @@ CREDITS
 - letilav0, VISE (https://github.com/letilav0/VISE) (facts only, no code used): where the game keeps the function that gives a button its words, and how the game's table of vehicles is laid out.
 - Maxello1 and the Stash Bag contributors, kerosene-stash-bag (https://github.com/Maxello1/kerosene-stash-bag) (MIT, licence below): the request that adds an item (src/additem.h), used to put remembered bags back.
 - DarthPotato, gta6-mod-research (https://github.com/DarthPotato/gta6-mod-research): the fixed ID of an owned vehicle and the way to the scripts' memory. Facts only, no code. Selling from your own motorbike came from this.
-- Ionosphere on gta6-mods.fr: measured and reported the slowdown in 0.9.22, which led to the much faster 0.9.23.
 
 ==============================================================================
 BIKESTASH ITSELF, by matstar862 (MIT)

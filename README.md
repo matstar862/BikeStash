@@ -70,7 +70,6 @@ I made this mod with a lot of help from AI (Claude), including the code. The ide
 - **DurtyFree** - gta-vi-data-dumps: the list of motorbikes
 - **DarthPotato** - gta6-mod-research: how the game recognises the vehicles you own, which made selling from your own bike possible
 - **letilav0** - VISE: pointed the way to the game function that sets button text, and how the game's table of vehicles is laid out
-- **Ionosphere** (gta6-mods.fr) - measured and reported the slowdown in 0.9.22, fixed in 0.9.23
 
 The licences of the code used are in [CREDITS-AND-LICENCES.txt](CREDITS-AND-LICENCES.txt), also in the download.
 
