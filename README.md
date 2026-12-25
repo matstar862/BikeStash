@@ -27,7 +27,7 @@ In the normal game, motorbikes are left out: stash bags only go in vehicles with
 ## Installation
 1. Back up your saves.
 2. Install [ViceHook](https://github.com/0x000NULL/vicehook) if you don't have it.
-3. Download `BikeStash-0.9.23.zip` from the [Releases](../../releases) page. Close the game and unzip it. Open the `2 bags` or the `10 bags` folder and copy `BikeStash.asi` from it into your mods folder, the one that holds `ViceHook.dll`. To change version later, replace that file with the other one.
+3. Download `BikeStash-0.9.24.zip` from the [Releases](../../releases) page. Close the game and unzip it. Open the `2 bags` or the `10 bags` folder and copy `BikeStash.asi` from it into your mods folder, the one that holds `ViceHook.dll`. To change version later, replace that file with the other one.
 4. Start the game.
 
 **To remove it:** take your bags out of your bikes, close the game and delete `BikeStash.asi` and `BikeStash-bags.txt`.
