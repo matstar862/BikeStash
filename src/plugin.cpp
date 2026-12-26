@@ -10,6 +10,8 @@
 #include "vise_menu_ext.h"
 
 #include <algorithm>
+#include <atomic>
+#include <intrin.h>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
@@ -31,7 +33,7 @@ namespace {
 #endif
 static_assert(BIKESTASH_BAGS == 2 || BIKESTASH_BAGS == 10, "there are two versions: 2 and 10 bags");
 
-constexpr char kVersion[] = "0.13.2";
+constexpr char kVersion[] = "0.14.0";
 constexpr uint32_t kGameBuild = 0x6AF783D4; // 1.0.2.1
 
 // Game functions, only used when their first bytes are the ones of this build.
@@ -91,6 +93,7 @@ constexpr uint64_t kNotMotorbikes[] = {
 
 // Where the player has to stand, in metres from the middle of the bike. Kept a little longer than given, so that it doesn't flicker.
 constexpr float kFrom = 0.7f, kTo = 2.4f, kSide = 0.9f;
+constexpr float kOwnSide = 1.5f; // at an own bike the game shows LOADOUT from about 1.35 m to the side (measured): ours has to be there first
 constexpr float kKeepFrom = 0.3f, kKeepTo = 3.0f, kKeepSide = 1.6f;
 constexpr DWORD kEveryMs = 150;
 constexpr DWORD kLookEveryMs = 500, kLookOnTheMoveMs = 2000, kAskAgainMs = 30000; // the game's whole list of vehicles is long: twice a second is enough, and less while driving
@@ -493,7 +496,15 @@ void endHelper();
 void closeNotes();
 
 void menusAway(); // menu.h
+#include "sound.h"
+#include "reach.h"
+
+void itemsAway(); // items.h
+
 void allBack() {
+    itemsAway();
+    soundAway();
+    reachWanted(false);
     endHelper();
     menusAway();
 #if 1 // show_bags
@@ -507,6 +518,8 @@ void allBack() {
 }
 
 // The nearest motorbike the player stands behind. From the game's own list: GET_CLOSEST_VEHICLE can give a car beside it.
+bool isOwn(const Vehicle& bike);
+
 bool findBike(const Vector3& me, const Entity* all, int n, Vehicle& found) {
     float least = 99.0f;
     for (int i = 0; i < n; ++i) {
@@ -514,7 +527,7 @@ bool findBike(const Vector3& me, const Entity* all, int n, Vehicle& found) {
         const float dx = c.x - me.x, dy = c.y - me.y, d = dx * dx + dy * dy;
         if (d > 8.0f || d >= least) continue;
         const Place p = placeAt(all[i], me);
-        if (p.back < kFrom || p.back > kTo || std::fabs(p.side) > kSide || !isMotorbike(all[i])) continue;
+        if (p.back < kFrom || p.back > kTo || std::fabs(p.side) > kOwnSide || !isMotorbike(all[i]) || (std::fabs(p.side) > kSide && !isOwn(all[i]))) continue;
         least = d;
         found = all[i];
     }
@@ -741,6 +754,14 @@ bool ownHasBags() {
     return bags != g_notes.end() && !bags->second.empty();
 }
 
+bool isOwn(const Vehicle& bike) { // the player's registered bike, also while its link is off
+    if (g_unlinked.on && same(g_unlinked.bike, bike)) return true;
+    alignas(16) int32_t where[4] = {};
+    alignas(16) Guid own{};
+    vh::invoke<void>(kItemOnEntity, bike, where, &own);
+    return own.valid();
+}
+
 float farFrom(const Vector3& me, const Vehicle& v) {
     const Vector3 c = ENTITY::GET_ENTITY_COORDS(v, TRUE);
     return std::hypot(c.x - me.x, c.y - me.y);
@@ -763,6 +784,7 @@ bool holdsBags(const Vehicle& bike) {
 
 #include "parked.h"
 HMODULE g_module = nullptr;
+#include "items.h"
 #include "menu.h"
 
 constexpr float kRidesAtSpeed = 3.0f; // metres a second
@@ -1034,6 +1056,29 @@ void setSizesEarly() {
     say(t);
 }
 
+// Behind a bike: its prompts are ours from now on. FALSE: no bike there.
+bool takeBike(const Vector3& me, const Entity* all, int n) {
+    Vehicle bike{};
+    if (!findBike(me, all, n, bike) || !give(bike)) return false;
+    if (g_unlinked.on && !same(g_unlinked.bike, bike)) linkBack();
+    unlink(bike);
+#ifdef BIKESTASH_TRACE
+    char t[100];
+    std::snprintf(t, sizeof t, "size mark %08X, model data known: %d", at32(g_given.info, kStorageClass), isSized(g_given.info));
+    say(t);
+#endif
+    makeStore(bike);
+    return true;
+}
+
+// The game itself offers LOADOUT at an own bike. Waiting for the next step() let it flash, so on foot this looks every frame, at the bikes already known.
+void takeAtOnce() {
+    if (g_given.info || g_bikeCount <= 0) return;
+    const Ped ped = PLAYER::PLAYER_PED_ID();
+    if (!ped.valid() || PED::IS_PED_IN_ANY_VEHICLE(ped, FALSE, FALSE, FALSE) || PED::GET_VEHICLE_PED_IS_ENTERING(ped, FALSE).valid()) return;
+    takeBike(ENTITY::GET_ENTITY_COORDS(ped, TRUE), g_bikes, g_bikeCount);
+}
+
 void step() {
     setSizesEarly();
     const Ped ped = PLAYER::PLAYER_PED_ID();
@@ -1062,16 +1107,7 @@ void step() {
         if (p.back >= kKeepFrom && p.back <= kKeepTo && std::fabs(p.side) <= kKeepSide) return;
         lendBack();
     }
-    Vehicle bike{};
-    if (!findBike(me, all, n, bike) || !give(bike)) return mindOwn(me, all, n);
-    if (g_unlinked.on && !same(g_unlinked.bike, bike)) linkBack();
-    unlink(bike);
-#ifdef BIKESTASH_TRACE
-    char t[100];
-    std::snprintf(t, sizeof t, "size mark %08X, model data known: %d", at32(g_given.info, kStorageClass), isSized(g_given.info));
-    say(t);
-#endif
-    makeStore(bike);
+    if (!takeBike(me, all, n)) mindOwn(me, all, n);
 }
 
 const uint8_t* offered(uint32_t prompt) {
@@ -1087,6 +1123,25 @@ const uint8_t* offered(uint32_t prompt) {
     }
     return nullptr;
 }
+
+#ifdef BIKESTASH_TRACE
+void traceLoadout() { // each time LOADOUT comes or goes: how long, where the player stands, whether the bike is ours
+    static bool was = false;
+    static DWORD since = 0;
+    const bool now = offered(0xE7298C29) != nullptr;
+    if (now == was) return;
+    const Vector3 me = ENTITY::GET_ENTITY_COORDS(PLAYER::PLAYER_PED_ID(), TRUE);
+    float least = 99.0f;
+    Place at{};
+    for (int i = 0; i < g_bikeCount; ++i)
+        if (const float d = farFrom(me, g_bikes[i]); d < least) least = d, at = placeAt(g_bikes[i], me);
+    char t[160];
+    std::snprintf(t, sizeof t, "LOADOUT %s after %lu ms, back %.2f side %.2f, ours %d, open %d", now ? "on" : "off", GetTickCount() - since, at.back, at.side, g_given.info != nullptr, g_given.info && isOpen(g_given.bike));
+    say(t);
+    was = now;
+    since = GetTickCount();
+}
+#endif
 
 // STOW BAG on an empty motorbike: the game's own storage task and the game's own inventory, in the order the game uses at a car.
 void stow() {
@@ -1115,7 +1170,11 @@ void stow() {
     std::memcpy(task + 0x10, &bike, sizeof bike);
     std::memcpy(task + 0x34, &forBike, sizeof forBike);
     if (!vh::invoke<bool>(kStorageTask, ped, task)) say("the game refused its own movement");
-    WAIT(kBagMovesMs);
+    bagSound(); // the game starts its sound a frame or two after its movement
+    for (const DWORD start = GetTickCount(); GetTickCount() - start < kBagMovesMs;) {
+        WAIT(0);
+        soundTurn();
+    }
 
     if (!ENTITY::DOES_ENTITY_EXIST(bike) || !ENTITY::DOES_ENTITY_EXIST(bag) || !storeOf(bike, inventory, trunk) || trunk.children != 0) return;
     alignas(16) uint8_t answer[32] = {};
@@ -1143,10 +1202,15 @@ void scriptMain() {
     char line[120];
     std::snprintf(line, sizeof line, "loaded, version %s, %d bags", kVersion, g_bags);
     say(line);
+    if (g_tenKept) {
+        say("the settings file said 2 bags, but a bike of yours is noted with more: room for 10 stays on");
+        showNotification("BikeStash: room for 10 bags stays on, because one of your bikes holds more than 2.");
+    }
     if (!resolve()) say("this isn't game build 1.0.2.1: bikes stay as they are");
     if (g_entity) keptLinkBack();
     if (g_entity) keptNumberBack();
     if (g_entity) keptParkedBack();
+    if (g_entity && g_itemsWheel) makeItemsHook(); // now, while the game loads: it takes about 30 ms, a hitch when it came with the first opening
     if (g_entity) setSizesEarly();
     DWORD stowSeen = 0, lidSeen = 0;
     for (;;) {
@@ -1159,10 +1223,21 @@ void scriptMain() {
             WAIT(0);
             FRAME_DONE();
             TIMED("menus", watchMenus());
+            TIMED("sound", soundTurn());
             if (g_entity) TIMED("sizes", keepSizes());
             if (g_entity) TIMED("walk", walk());
             if (g_entity) TIMED("gettingOn", gettingOn());
             if (g_entity) TIMED("note", lookForNote(kPiecesAFrame, kNoteMsAFrame));
+#ifdef BIKESTASH_TRACE // the old timing for a comparison: old_take = 1 in the settings file
+            static const bool oldTake = GetPrivateProfileIntW(L"BikeStash", L"old_take", 0, g_ini) != 0;
+            if (g_entity && !oldTake) takeAtOnce();
+            traceLoadout();
+#else
+            if (g_entity) TIMED("take", takeAtOnce());
+#endif
+            TIMED("reach", reachWanted(g_given.info != nullptr));
+            const bool atOwn = g_given.info && g_unlinked.on && g_unlinked.bike == g_given.bike;
+            TIMED("items", itemsTurn(atOwn && ENTITY::DOES_ENTITY_EXIST(g_given.bike) && isOpen(g_given.bike), atOwn ? modelOf(g_given.bike) : 0));
             if (!g_given.info) continue;
             if (offered(kStowBag)) stowSeen = GetTickCount(); // the press itself takes the prompt away
             if (const uint8_t* lid = offered(kOpenClose)) {
@@ -1171,6 +1246,7 @@ void scriptMain() {
             }
             if (lidSeen && GetTickCount() - lidSeen < 100 && PAD::IS_CONTROL_JUST_PRESSED(0, kButtonY)) {
                 const Vehicle bike = g_given.bike;
+                reach();
                 setOpen(bike, !isOpen(bike));
                 lendBack();
                 give(bike);
