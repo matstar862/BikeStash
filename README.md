@@ -1,6 +1,6 @@
 # BikeStash
 
-![BikeStash: stash bags on motorbikes](pictures/cover-0.13.0.jpg)
+![BikeStash: stash bags on motorbikes](pictures/cover-game-look.jpg)
 
 **Motorbikes can finally carry stash bags.**
 
@@ -37,11 +37,13 @@ It starts with room for 2 bags, closer to the normal game. For big jobs, turn on
 ## Pictures
 | | |
 |---|---|
-| ![Bags on the bike](pictures/1-bags-on-the-bike.jpg)<br>See your bags on the bike | ![Riding with bags](pictures/3-ride-with-bags.jpg)<br>They stay on while you ride |
+| ![Storage on a dirt bike](pictures/11-dirt-bike-storage.jpg)<br>The storage prompt, on a dirt bike | ![Storage on a sports bike](pictures/12-sports-bike-storage.jpg)<br>And on a sports bike |
+| ![Bags on the bike](pictures/1-bags-on-the-bike.jpg)<br>See your bags on the bike (optional) | ![Riding with bags](pictures/3-ride-with-bags.jpg)<br>They stay on while you ride |
 | ![Alone, then with a passenger](pictures/10-bags-make-room.jpg)<br>The bags move back when somebody gets on behind you | ![Jason and Lucia on one bike](pictures/9-jason-and-lucia.jpg)<br>Room for two, and the bags |
 | ![Passenger, from the side](pictures/7-room-for-a-passenger.jpg)<br>A passenger with bags on the bike | ![Passenger, from behind](pictures/8-passenger-from-behind.jpg)<br>The same from behind |
 | ![Storage, 10 bags](pictures/2-10-bags-storage.jpg)<br>Room for 10 bags | ![Storage, 2 bags](pictures/6-main-2-bags-storage.jpg)<br>Room for 2 bags |
 | ![Selling to the fence](pictures/4-sell-to-fence.jpg)<br>Sell at the fence | ![The bag badge on the map](pictures/5-map-badge.jpg)<br>The bag badge on the map |
+| ![Stowing bags](pictures/13-stow-list.jpg)<br>Choose which bag to stow | |
 
 ## How to use
 1. Stand right behind a motorbike.
