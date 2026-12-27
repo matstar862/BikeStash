@@ -83,7 +83,6 @@ I made this mod with a lot of help from AI (Claude), including the code. The ide
 - **DurtyFree** - gta-vi-data-dumps: the list of motorbikes
 - **DarthPotato** - gta6-mod-research: how the game recognises the vehicles you own
 - **letilav0** - VISE (MIT): the settings page uses its menu
-- **Tainken** - Bike Outfit Trunk: the idea of changing outfits at a motorbike (no code used)
 
 ## Build it yourself
 You need Visual Studio 2022 with C++, CMake 3.21 or newer, and the ViceHook SDK (0.27.0 was used). `VICEHOOK_SDK` is the folder that has `inc` and `lib` in it.
