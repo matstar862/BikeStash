@@ -27,8 +27,7 @@
 #include <cstddef>
 #include <cstdint>
 
-typedef int32_t vise_status_t;  // a C enum there; 0 is VISE_OK
-static const vise_status_t VISE_OK = 0;
+#include "vise.h"
 static const uint16_t VISE_MENU_ABI_MAJOR = 1;
 
 typedef uint64_t vise_menu_ext_handle_t;  // 0: none

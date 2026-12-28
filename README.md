@@ -19,15 +19,16 @@ Stow them, ride off and sell them to the fence, just like with a car's trunk. It
 
 ## Requirements
 - Game build 1.0.2.1, offline story mode only
-- ViceHook 0.27.0 or newer (tested with 0.35.0 on VIctory Suspect 2.4.0)
-- Optional: VISE, for the settings page in its menu
+- **VISE or ViceHook, one of the two is enough. ViceHook is no longer required.** Tested with VISE 1.0.1 and 1.2.0 alone, and with ViceHook 0.35.0, on VIctory Suspect 2.4.0
+- The settings page needs VISE
 
 ## Installation
 1. Back up your saves and close the game.
-2. Install [ViceHook](https://github.com/0x000NULL/vicehook) if you don't have it.
-3. Download `BikeStash-0.14.0.zip` from the [Releases](../../releases) page, unzip it and copy `BikeStash.asi` into your mods folder, the one that holds `ViceHook.dll`.
+2. Install [VISE](https://github.com/letilav0/VISE) if you have neither VISE nor [ViceHook](https://github.com/0x000NULL/vicehook).
+3. Download `BikeStash-0.14.2.zip` from the [Releases](../../releases) page and unzip it.
+4. Copy `BikeStash.asi` into VISE's `plugins` folder. Using ViceHook? Then into your mods folder, the one that holds `ViceHook.dll`. One place only, never both.
 
-**Updating:** take the bags out of your own bikes first, then replace `BikeStash.asi`. Your settings stay.
+**Updating:** take the bags out of your own bikes first, then replace `BikeStash.asi`. Your settings stay. Moving it to another folder? Move `BikeStash.ini` and `BikeStash-bags.txt` with it.
 **Removing:** take your bags out, close the game and delete `BikeStash.asi`, `BikeStash.ini` and `BikeStash-bags.txt`.
 
 ## Pictures
@@ -52,7 +53,7 @@ In VISE's menu (F4 or Insert) > Extensions & Custom Menus > BikeStash. Without V
 - **Bikes you don't own are not saved.** After loading a save, the bike and its bags are gone.
 - **Going from 10 bags to 2, updating or removing:** take your bags out first, or they may be lost.
 - **No bag badge, or the fence doesn't see your bags?** Get off the bike and on again.
-- **Not tested yet:** storing a bike in a garage, keyboard, dying or being arrested with bags on the bike, and mods that change trunk sizes.
+- **Not tested yet:** selling to the fence with VISE alone, storing a bike in a garage, keyboard, dying or being arrested with bags on the bike, and mods that change trunk sizes.
 
 <details>
 <summary>Smaller things</summary>
@@ -82,7 +83,7 @@ I made this mod with a lot of help from AI (Claude), including the code. The ide
 - **0x000NULL (Ethan Aldrich)** - ViceHook (MIT): the plugin loader and SDK this mod is built on
 - **DurtyFree** - gta-vi-data-dumps: the list of motorbikes
 - **DarthPotato** - gta6-mod-research: how the game recognises the vehicles you own
-- **letilav0** - VISE (MIT): the settings page uses its menu
+- **letilav0** - VISE (MIT): the settings page uses its menu, and its plugin interface makes the mod work without ViceHook
 
 ## Build it yourself
 You need Visual Studio 2022 with C++, CMake 3.21 or newer, and the ViceHook SDK (0.27.0 was used). `VICEHOOK_SDK` is the folder that has `inc` and `lib` in it.
@@ -92,7 +93,7 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DVICEHOOK_SDK="C:/path/to
 cmake --build build --config Release
 ```
 
-The code is in `src`: `plugin.cpp` is the mod, `memory.h` remembers the bags in your own bikes, `additem.h` puts them back, `parked.h` keeps parked bikes, `items.h` is the Items page of the wheel, `sound.h` and `reach.h` the bag sound and the movement, `settings.h` and `menu.h` are the settings, `vise_menu_ext.h` is VISE's table for menu pages.
+The code is in `src`: `plugin.cpp` is the mod, `memory.h` remembers the bags in your own bikes, `additem.h` puts them back, `parked.h` keeps parked bikes, `items.h` is the Items page of the wheel, `sound.h` and `reach.h` the bag sound and the movement, `settings.h` and `menu.h` are the settings, `vise_menu_ext.h` is VISE's table for menu pages, `vise.h` its plugin interface.
 
 ## Use it in your own mod
 BikeStash is MIT licensed: use, change and share it, also in your own mods, as long as you keep the licence text and credit matstar862. The licences of the code used are in [CREDITS-AND-LICENCES.txt](CREDITS-AND-LICENCES.txt), also in the download.

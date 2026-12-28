@@ -30,12 +30,18 @@ void soundTurn() {
     }
     if (gone > kBankWaitMs) return soundAway();
     if (!vh::invoke<BOOL>(kBankReady, g_bank)) return;
-    alignas(16) uint8_t how[0x100] = {}, where[0x100] = {}; // not aligned to 16: the game faults
+    alignas(16) uint8_t how[0x100] = {};
+    // The game skips the first 8 bytes of WHERE and then reads 16 at once from 0x20 further on (RVA 5862658), which needs an address that ends in 0: so WHERE itself has to end in 8.
+    // Worked out here and not left to alignas: that is only as good as the stack the host gives a script, and it differs per host. Wrong: a crash as the bag goes in (0.14.0 without the real ViceHook).
+    uint8_t room[0x100 + 32] = {};
+    uint8_t* where = room + (24 - (reinterpret_cast<uintptr_t>(room) & 15)) % 16;
     g_sound = vh::invoke<int>(kSoundMake, g_bank, kBagSound, how);
     if (g_sound < 0) return soundAway();
     vh::invoke<void>(kSoundPlay, g_sound, where);
     g_soundSince = GetTickCount();
 #ifdef BIKESTASH_TRACE
-    say("bag sound started");
+    char t[100];
+    std::snprintf(t, sizeof t, "bag sound started, where ends in %X, an alignas(16) here ends in %X", static_cast<unsigned>(reinterpret_cast<uintptr_t>(where) & 15), static_cast<unsigned>(reinterpret_cast<uintptr_t>(how) & 15));
+    say(t);
 #endif
 }

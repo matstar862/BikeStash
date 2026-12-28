@@ -5,6 +5,7 @@
 // One thing the game leaves half done on a motorbike is finished here: its STOW BAG, offered on an empty bike, starts and stops again (see stow()).
 // No game file and no game code is changed. How the boot menu decides: korpsicle, Real Garages VI (MIT, see CREDITS-AND-LICENCES.txt);
 // the tag and the flag were found for this mod.
+#include "vise.h"
 #include "natives.h"
 #include <psapi.h>
 #include "vise_menu_ext.h"
@@ -33,7 +34,7 @@ namespace {
 #endif
 static_assert(BIKESTASH_BAGS == 2 || BIKESTASH_BAGS == 10, "there are two versions: 2 and 10 bags");
 
-constexpr char kVersion[] = "0.14.0";
+constexpr char kVersion[] = "0.14.2";
 constexpr uint32_t kGameBuild = 0x6AF783D4; // 1.0.2.1
 
 // Game functions, only used when their first bytes are the ones of this build.
@@ -972,7 +973,10 @@ void gettingOn() { // every frame
         return;
     }
     // Only as she gets on: changed in the middle of a ride the game doesn't see it (measured), also not when she is put on the same seat again.
-    if (g_unlinked.on && onto.valid() && same(onto, g_unlinked.bike)) lendNumber(onto);
+    if (!g_unlinked.on || !onto.valid() || !same(onto, g_unlinked.bike)) return;
+    // An empty bike has nothing to sell: it stays the player's own, or the map and the game show it as a stranger's for the whole ride.
+    if (ownHasBags() || holdsBags(onto)) lendNumber(onto);
+    else linkBack();
 }
 
 // The size is read the moment a bike appears, and the player's own bikes appear with the save. So the game's motorbikes get theirs while the game is still loading.
@@ -1262,6 +1266,19 @@ void scriptMain() {
 }
 
 }  // namespace
+
+// Only VISE calls this, when the mod is in its plugins folder and ViceHook isn't there. The rest of the mod works the same way in both.
+VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
+    if (!host || !info || host->abi_major != 1) return VISE_ERR_ABI_MISMATCH;
+    g_viseHost = host;
+    info->size = sizeof *info;
+    info->abi_major = 1;
+    info->abi_minor = 6;
+    info->name = {"BikeStash", 9};
+    info->version = {kVersion, sizeof kVersion - 1};
+    info->author = {"BikeStash", 9};
+    return VISE_OK;
+}
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {

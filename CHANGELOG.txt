@@ -1,3 +1,9 @@
+0.14.2
+- ViceHook is no longer required. If you have VISE, that is enough: put BikeStash.asi in VISE's plugins folder. It still works with ViceHook too. Use one place only, not both.
+- Fixed: the game could crash or freeze when you put a bag in. The cause was the bag sound that came with 0.14.0. Seen and fixed with VISE alone.
+- Fixed: remembered bags were not put back on some clients (Tequila Native).
+- Fixed: your own empty motorbike could show as a stranger's after a ride.
+
 0.14.0
 - New: outfits at your own motorbikes. The loadout wheel there now has the Items page too, as at a car: outfits, hats, masks and glasses. Don't want it? Turn off "Items wheel at your own bikes".
 - New: the first bag you put in makes the game's own bag sound, and your character reaches out to open and close the storage.

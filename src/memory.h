@@ -229,6 +229,11 @@ void walked() { // a whole walk is done
     } else if (!g_decided) {
         if (!g_walk.since) g_walk.since = now;
         if (!same || now - g_walk.since < kDecideMs) return;
+#ifdef BIKESTASH_TRACE
+        char t[100];
+        std::snprintf(t, sizeof t, "fingerprint %016llX, clock %lld", static_cast<unsigned long long>(g_walk.print), static_cast<long long>(g_walk.born));
+        say(t);
+#endif
         say(g_prints.empty() ? "no bags in your own bikes yet" : "no bags noted for this save (normal when your own bikes had none)");
         g_decided = true;
         g_walk.loading = false;
@@ -249,6 +254,15 @@ void seen(const Item& i) { // one item: into the fingerprint, and what is in it 
     h = mix(h + i.slot);
     h = mix(h + static_cast<uint64_t>(quantityOf(i)));
     g_walk.print += h;
+#ifdef BIKESTASH_TRACE // every item until the save is known, to compare two loads
+    if (!g_decided) {
+        static FILE* f = _fsopen("BikeStash-items.txt", "w", _SH_DENYNO);
+        if (f) {
+            std::fprintf(f, "%d %s %08X %08X %lld\n", g_walk.seen, textOf(i.guid).c_str(), i.item, i.slot, static_cast<long long>(quantityOf(i)));
+            std::fflush(f);
+        }
+    }
+#endif
     ++g_walk.seen;
 }
 

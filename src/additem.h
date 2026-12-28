@@ -3,7 +3,6 @@
 // Included inside plugin.cpp's namespace, after Guid.
 #pragma once
 
-constexpr uint32_t kImageSize = 0x0B06D000;
 constexpr int32_t kMaxAddition = 1000;
 
 // The build's add-item request takes a parent GUID and slot. The engine builds and submits
@@ -64,8 +63,7 @@ SubmitResult submitAdd(int inventoryId, const Guid& parent, uint32_t slot, uint3
             return SubmitResult::Unavailable;
         }
         const auto* image = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
-        if (image->Signature != IMAGE_NT_SIGNATURE || image->FileHeader.TimeDateStamp != kGameBuild
-            || image->OptionalHeader.SizeOfImage != kImageSize) {
+        if (image->Signature != IMAGE_NT_SIGNATURE || image->FileHeader.TimeDateStamp != kGameBuild) { // not the whole size: native clients (Tequila) add sections at the end, the game's code is the same
             char line[120];
             std::snprintf(line, sizeof line, "[BikeStash] image: stamp %08lX size %08lX", image->FileHeader.TimeDateStamp, image->OptionalHeader.SizeOfImage);
             logLine(line);
