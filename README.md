@@ -53,7 +53,7 @@ In VISE's menu (F4 or Insert) > Extensions & Custom Menus > BikeStash. Without V
 - **Bikes you don't own are not saved.** After loading a save, the bike and its bags are gone.
 - **Going from 10 bags to 2, updating or removing:** take your bags out first, or they may be lost.
 - **No bag badge, or the fence doesn't see your bags?** Get off the bike and on again.
-- **Not tested yet:** selling to the fence with VISE alone, storing a bike in a garage, keyboard, dying or being arrested with bags on the bike, and mods that change trunk sizes.
+- **Not tested yet:** storing a bike in a garage, keyboard, dying or being arrested with bags on the bike, and mods that change trunk sizes.
 
 <details>
 <summary>Smaller things</summary>
